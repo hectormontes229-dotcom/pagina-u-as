@@ -59,6 +59,47 @@ app.post('/api/analizar-unas', soloAdmin, upload.single('imagen'), async (req, r
   }
 });
 
+// Registro de clientas (Supabase). La clave secreta vive solo en el servidor
+app.set('trust proxy', 1);
+const intentos = new Map();
+setInterval(() => intentos.clear(), 15 * 60 * 1000).unref();
+
+app.post('/api/clientas', express.json({ limit: '2kb' }), async (req, res) => {
+  const n = (intentos.get(req.ip) || 0) + 1;
+  intentos.set(req.ip, n);
+  if (n > 10) return res.status(429).json({ error: 'Demasiados intentos. Prueba más tarde.' });
+
+  const nombre = String(req.body?.nombre ?? '').trim().slice(0, 50);
+  const apellido = String(req.body?.apellido ?? '').trim().slice(0, 50);
+  const telefono = String(req.body?.telefono ?? '').replace(/\D/g, '').replace(/^52(?=\d{10}$)/, '');
+  if (!nombre || !apellido || telefono.length !== 10) {
+    return res.status(400).json({ error: 'Revisa tu nombre, apellido y teléfono de 10 dígitos.' });
+  }
+
+  const { SUPABASE_URL, SUPABASE_SECRET_KEY } = process.env;
+  if (!SUPABASE_URL || !SUPABASE_SECRET_KEY) {
+    return res.status(503).json({ error: 'El registro aún no está disponible.' });
+  }
+
+  try {
+    // Si el teléfono ya existe, no se cambian sus datos
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/clientas?on_conflict=telefono`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_SECRET_KEY,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=ignore-duplicates,return=minimal'
+      },
+      body: JSON.stringify({ nombre, apellido, telefono })
+    });
+    if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('Error al guardar clienta:', error);
+    res.status(500).json({ error: 'No pudimos guardar tu registro.' });
+  }
+});
+
 // Errores de subida (por ejemplo, imagen demasiado grande)
 app.use((error, req, res, next) => {
   console.error(error);
