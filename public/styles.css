@@ -129,7 +129,7 @@ nav a:hover {
   background-color: var(--card-bg);
   padding: 1.5rem;
   border-radius: 12px;
-  border: 1px solid #f0e6e0;
+  border: 1px solid #f2c4d0;
   text-align: center;
   box-shadow: 0 4px 6px rgba(0,0,0,0.02);
   transition: transform 0.2s;
@@ -207,7 +207,7 @@ nav a:hover {
 .tabla-precios td {
   padding: 0.8rem 1rem;
   text-align: left;
-  border-bottom: 1px solid #f0e6e0;
+  border-bottom: 1px solid #f2c4d0;
 }
 
 .tabla-precios th {
@@ -236,7 +236,7 @@ nav a:hover {
 .tag-precio { color: var(--primary-color); font-weight: 700; }
 .info-bloque, .galeria-reservada {
   background: var(--card-bg);
-  border: 1px solid #f0e6e0;
+  border: 1px solid #f2c4d0;
   border-radius: 12px;
   padding: 1.5rem;
   margin-top: 1.5rem;
@@ -246,3 +246,32 @@ nav a:hover {
 .placeholder-texto { color: #777; }
 .accion-servicio, footer { text-align: center; padding: 2rem 1rem; }
 a:focus-visible { outline: 3px solid var(--secondary-color); outline-offset: 3px; }
+
+/* Colores de la marca: cambia --secondary-color a #000 si prefieren negro */
+:root { --primary-color: #9c3f64; --secondary-color: #4a1f35; --bg-color: #fadadd; }
+
+/* Intro y registro */
+[hidden] { display: none !important; }
+#bienvenida { position: fixed; inset: 0; z-index: 200; background: var(--bg-color);
+  overflow-y: auto; display: flex; flex-direction: column; align-items: center; padding: 1.5rem; }
+#bienvenida > :first-child { margin-top: auto; }
+#bienvenida > :last-child { margin-bottom: auto; }
+.logo { position: relative; width: min(80vw, 360px); aspect-ratio: 1.1; flex-shrink: 0; transition: width .5s; }
+.con-form .logo { width: min(45vw, 190px); }
+.capa { position: absolute; inset: 0; background: var(--secondary-color);
+  -webkit-mask: var(--img) center / contain no-repeat; mask: var(--img) center / contain no-repeat; }
+.trazo { --img: url(logo.png); animation: dibujar 2.2s ease-in-out both; }
+.estrellas { --img: url(estrellas.png); animation: aparecer .6s 1.9s both, brillar 1.2s 2.5s ease-in-out infinite; }
+.trazo { clip-path: inset(0); }
+@keyframes dibujar { from { clip-path: circle(0% at 25% 75%); } to { clip-path: circle(130% at 25% 75%); } }
+@keyframes aparecer { from { opacity: 0; transform: scale(.85); } }
+@keyframes brillar { 50% { opacity: .35; } }
+#registro { width: 100%; max-width: 340px; display: grid; gap: .7rem; }
+#registro label { display: grid; font-weight: 600; font-size: .9rem; }
+#registro input, #registro button { font: inherit; padding: .7rem 1rem; border-radius: 10px; }
+#registro input { border: 1px solid var(--primary-color); background: #fff; }
+#registro button { background: var(--secondary-color); color: #fff; border: 0; cursor: pointer; }
+#registro .omitir { background: none; color: var(--secondary-color); text-decoration: underline; }
+.aviso { font-size: .8rem; }
+.error { color: #a00020; }
+@media (prefers-reduced-motion: reduce) { .capa { animation: none !important; } .logo { transition: none; } }

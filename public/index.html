@@ -7,6 +7,23 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div id="bienvenida" hidden>
+    <div class="logo" role="img" aria-label="Logo AG">
+      <span class="capa trazo"></span><span class="capa estrellas"></span>
+    </div>
+    <form id="registro" hidden>
+      <h2>Club de clientas</h2>
+      <p>Regístrate para nuestro programa de fidelidad.</p>
+      <label>Nombre <input name="nombre" autocomplete="given-name" required maxlength="50"></label>
+      <label>Apellido <input name="apellido" autocomplete="family-name" required maxlength="50"></label>
+      <label>Teléfono (10 dígitos) <input name="telefono" type="tel" autocomplete="tel-national" required maxlength="18"></label>
+      <p class="aviso">Usaremos tus datos solo para el programa de fidelidad.</p>
+      <p class="error" role="alert"></p>
+      <button>Entrar</button>
+      <button type="button" class="omitir">Continuar sin registrarme</button>
+    </form>
+  </div>
+  <script src="intro.js"></script>
 
   <header>
     <h1>Are Nail Studio</h1>
