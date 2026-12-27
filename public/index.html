@@ -2,28 +2,13 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
+  <meta name="color-scheme" content="only light">
+  <meta name="darkreader-lock">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Are Nail Studio | Citas y Catálogo</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div id="bienvenida" hidden>
-    <div class="logo" role="img" aria-label="Logo AG">
-      <span class="capa trazo"></span><span class="capa estrellas"></span>
-    </div>
-    <form id="registro" hidden>
-      <h2>Club de clientas</h2>
-      <p>Regístrate para nuestro programa de fidelidad.</p>
-      <label>Nombre <input name="nombre" autocomplete="given-name" required maxlength="50"></label>
-      <label>Apellido <input name="apellido" autocomplete="family-name" required maxlength="50"></label>
-      <label>Teléfono (10 dígitos) <input name="telefono" type="tel" autocomplete="tel-national" required maxlength="18"></label>
-      <p class="aviso">Usaremos tus datos solo para el programa de fidelidad.</p>
-      <p class="error" role="alert"></p>
-      <button>Entrar</button>
-      <button type="button" class="omitir">Continuar sin registrarme</button>
-    </form>
-  </div>
-  <script src="intro.js"></script>
 
   <header>
     <h1>Are Nail Studio</h1>
@@ -75,7 +60,8 @@
 
   <footer id="contacto">
     <h2>Contacto</h2>
-    <p>WhatsApp: 998 347 5817</p>
+    <a href="https://wa.me/529983475817?text=Hola,%20me%20gustaría%20agendar%20una%20cita" class="btn-whatsapp" target="_blank" rel="noopener">Escríbenos por WhatsApp</a>
   </footer>
+  <script src="intro.js"></script>
 </body>
 </html>

@@ -254,10 +254,8 @@ a:focus-visible { outline: 3px solid var(--secondary-color); outline-offset: 3px
 [hidden] { display: none !important; }
 #bienvenida { position: fixed; inset: 0; z-index: 200; background: var(--bg-color);
   overflow-y: auto; display: flex; flex-direction: column; align-items: center; padding: 1.5rem; }
-#bienvenida > :first-child { margin-top: auto; }
-#bienvenida > :last-child { margin-bottom: auto; }
-.logo { position: relative; width: min(80vw, 360px); aspect-ratio: 1.1; flex-shrink: 0; transition: width .5s; }
-.con-form .logo { width: min(45vw, 190px); }
+.logo { position: relative; width: min(80vw, 60vh, 420px); aspect-ratio: 1.08; flex-shrink: 0; transition: width .5s; }
+.con-form .logo { width: min(45vw, 24vh, 200px); }
 .capa { position: absolute; inset: 0; background: var(--secondary-color);
   -webkit-mask: var(--img) center / contain no-repeat; mask: var(--img) center / contain no-repeat; }
 .trazo { --img: url(logo.png); animation: dibujar 2.2s ease-in-out both; }
@@ -275,3 +273,8 @@ a:focus-visible { outline: 3px solid var(--secondary-color); outline-offset: 3px
 .aviso { font-size: .8rem; }
 .error { color: #a00020; }
 @media (prefers-reduced-motion: reduce) { .capa { animation: none !important; } .logo { transition: none; } }
+
+/* Centrado en cualquier pantalla y colores claros aunque el equipo use modo oscuro */
+:root { color-scheme: only light; }
+#bienvenida::before, #bienvenida::after { content: ""; margin: auto; }
+#registro input { color: var(--secondary-color); }
