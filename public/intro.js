@@ -1,76 +1,125 @@
 (() => {
-  const registrada = () => { try { return localStorage.getItem('registrada') === '1'; } catch { return false; } };
+  const guardado = {
+    get: () => { try { return localStorage.getItem('sesion'); } catch { return null; } },
+    set: (v) => { try { v ? localStorage.setItem('sesion', v) : localStorage.removeItem('sesion'); } catch {} }
+  };
+  let sesion = guardado.get(), clienta = null, destino = null, modo = 'registro', espera;
 
   document.body.insertAdjacentHTML('afterbegin', `
   <div id="bienvenida" hidden>
-    <div class="logo" role="img" aria-label="Logo AG">
-      <span class="capa trazo"></span><span class="capa estrellas"></span>
-    </div>
-    <form id="registro" hidden>
-      <h2>Club de clientas</h2>
-      <p class="motivo">Regístrate para nuestro programa de fidelidad.</p>
-      <label>Nombre <input name="nombre" autocomplete="given-name" required maxlength="50"></label>
-      <label>Apellido <input name="apellido" autocomplete="family-name" required maxlength="50"></label>
-      <label>Teléfono (10 dígitos) <input name="telefono" type="tel" autocomplete="tel-national" required maxlength="18"></label>
-      <p class="aviso">Usaremos tus datos solo para el programa de fidelidad.</p>
+    <div class="logo" role="img" aria-label="Logo AG"><span class="capa trazo"></span><span class="capa estrellas"></span></div>
+    <form id="cuenta" hidden>
+      <h2></h2><p class="motivo"></p>
+      <label data-en="registro perfil">Nombre <input name="nombre" autocomplete="given-name" maxlength="50"></label>
+      <label data-en="registro perfil">Apellido <input name="apellido" autocomplete="family-name" maxlength="50"></label>
+      <label data-en="registro entrar perfil">Teléfono (10 dígitos) <input name="telefono" type="tel" autocomplete="tel-national" maxlength="18"></label>
+      <label data-en="registro entrar">PIN de 6 dígitos <input name="pin" type="password" inputmode="numeric" pattern="\\d{6}" maxlength="6"></label>
       <p class="error" role="alert"></p>
-      <button>Entrar</button>
-      <button type="button" class="omitir">Continuar sin registrarme</button>
+      <button class="principal"></button>
+      <button type="button" class="enlace cambiar"></button>
+      <button type="button" class="enlace salir">Cerrar sesión</button>
+      <button type="button" class="enlace cerrar"></button>
     </form>
   </div>`);
+  document.querySelector('header').insertAdjacentHTML('beforeend', '<button type="button" class="perfil"></button>');
 
   const capa = document.getElementById('bienvenida');
-  const form = document.getElementById('registro');
-  let destino = null; // enlace de WhatsApp pendiente
-  let espera;
+  const form = document.getElementById('cuenta');
+  const $ = (s) => form.querySelector(s);
 
+  const textos = {
+    registro: ['Club de clientas', 'Crea tu cuenta. El PIN protege tus datos.', 'Crear cuenta', 'Ya tengo cuenta'],
+    entrar: ['Hola de nuevo', 'Entra con tu teléfono y PIN.', 'Entrar', 'Crear una cuenta'],
+    perfil: ['Mi perfil', 'Para cambiar tu teléfono, pídelo en el salón.', 'Guardar cambios', '']
+  };
+
+  function mostrar(nuevo, motivo) {
+    modo = nuevo;
+    const [titulo, texto, boton, cambiar] = textos[modo];
+    $('h2').textContent = titulo;
+    $('.motivo').textContent = motivo || texto;
+    $('.principal').textContent = boton;
+    $('.cambiar').textContent = cambiar;
+    $('.cambiar').hidden = !cambiar;
+    $('.salir').hidden = modo !== 'perfil';
+    $('.cerrar').textContent = modo === 'perfil' ? 'Volver' : 'Continuar sin registrarme';
+    $('.error').textContent = '';
+    form.querySelectorAll('[data-en]').forEach((l) => {
+      l.hidden = !l.dataset.en.includes(modo);
+      const i = l.querySelector('input');
+      i.disabled = l.hidden;
+      i.required = !l.hidden;
+    });
+    if (modo === 'perfil') ['nombre', 'apellido', 'telefono'].forEach((k) => (form[k].value = clienta?.[k] || ''));
+    form.telefono.readOnly = modo === 'perfil';
+    form.hidden = false;
+    capa.classList.add('con-form');
+    abrir();
+  }
   const abrir = () => { capa.hidden = false; document.body.style.overflow = 'hidden'; };
   const cerrar = () => { clearTimeout(espera); capa.hidden = true; document.body.style.overflow = ''; };
-  const pedirRegistro = () => { form.hidden = false; capa.classList.add('con-form'); };
 
-  // Intro al abrir o recargar el inicio (no al volver desde un servicio)
-  const inicio = !!document.querySelector('.hero');
-  const recarga = performance.getEntriesByType('navigation')[0]?.type === 'reload';
-  const interna = document.referrer.startsWith(location.origin);
-  if (inicio && (recarga || !interna)) {
-    abrir();
-    espera = setTimeout(registrada() ? cerrar : pedirRegistro, 3200);
+  function pintar() {
+    document.querySelector('.perfil').textContent = sesion ? 'Mi perfil' : 'Iniciar sesión';
+    const saludo = document.querySelector('.saludo');
+    if (saludo) saludo.textContent = clienta ? `Hola, ${clienta.nombre}` : 'Bienvenida';
   }
 
-  // WhatsApp solo para clientas registradas
+  async function api(ruta, method, datos) {
+    const r = await fetch(ruta, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(sesion && { Authorization: `Bearer ${sesion}` }) },
+      body: datos && JSON.stringify(datos)
+    });
+    const res = await r.json();
+    if (!r.ok) throw Object.assign(new Error(res.error), { status: r.status });
+    return res;
+  }
+  const olvidar = () => { sesion = clienta = null; guardado.set(null); pintar(); };
+
+  pintar();
+  if (sesion) api('/api/perfil', 'GET').then((r) => { clienta = r.clienta; pintar(); })
+    .catch((e) => { if (e.status === 401) olvidar(); });
+
+  // Intro al abrir o recargar el inicio
+  const recarga = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+  if (document.querySelector('.hero') && (recarga || !document.referrer.startsWith(location.origin))) {
+    abrir();
+    espera = setTimeout(() => (sesion ? cerrar() : mostrar('registro')), 3200);
+  }
+
+  document.querySelector('.perfil').onclick = () => mostrar(sesion ? 'perfil' : 'entrar');
   document.addEventListener('click', (e) => {
     const enlace = e.target.closest('a[href*="wa.me"]');
-    if (!enlace || registrada()) return;
+    if (!enlace || sesion) return;
     e.preventDefault();
     destino = enlace.href;
-    form.querySelector('.motivo').textContent = 'Para agendar tu cita primero regístrate.';
-    form.querySelector('.omitir').textContent = 'Volver a la página';
-    abrir();
-    pedirRegistro();
+    mostrar('registro', 'Para agendar tu cita crea tu cuenta o inicia sesión.');
   });
+  $('.cambiar').onclick = () => mostrar(modo === 'registro' ? 'entrar' : 'registro');
+  $('.cerrar').onclick = () => { destino = null; cerrar(); };
+  $('.salir').onclick = () => { olvidar(); form.reset(); cerrar(); };
 
-  form.querySelector('.omitir').onclick = () => { destino = null; cerrar(); };
   form.onsubmit = async (e) => {
     e.preventDefault();
-    const error = form.querySelector('.error');
-    const boton = form.querySelector('button');
-    error.textContent = '';
-    boton.disabled = true;
+    $('.principal').disabled = true;
+    $('.error').textContent = '';
     try {
-      const r = await fetch('/api/clientas', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.fromEntries(new FormData(form)))
-      });
-      const datos = await r.json();
-      if (!r.ok) throw new Error(datos.error);
-      try { localStorage.setItem('registrada', '1'); } catch {}
+      const datos = Object.fromEntries(new FormData(form));
+      const r = modo === 'perfil'
+        ? await api('/api/perfil', 'PUT', datos)
+        : await api(modo === 'entrar' ? '/api/login' : '/api/registro', 'POST', datos);
+      if (r.sesion) { sesion = r.sesion; guardado.set(sesion); }
+      clienta = r.clienta;
+      pintar();
+      form.reset();
       cerrar();
       if (destino) location.href = destino;
     } catch (err) {
-      error.textContent = err.message || 'No hay conexión. Intenta de nuevo.';
+      if (modo === 'perfil' && err.status === 401) { olvidar(); mostrar('entrar', err.message); }
+      else $('.error').textContent = err.message || 'No hay conexión.';
     } finally {
-      boton.disabled = false;
+      $('.principal').disabled = false;
     }
   };
 })();

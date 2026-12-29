@@ -278,3 +278,32 @@ a:focus-visible { outline: 3px solid var(--secondary-color); outline-offset: 3px
 :root { color-scheme: only light; }
 #bienvenida::before, #bienvenida::after { content: ""; margin: auto; }
 #registro input { color: var(--secondary-color); }
+
+/* Diseño: barra clara, portada oscura y tarjetas encimadas */
+header, header:has(nav) { display: grid; grid-template-columns: 1fr auto 1fr; grid-template-areas: "menu marca cuenta"; align-items: center; gap: .8rem; padding: .9rem 1.5rem; }
+header h1 { grid-area: marca; font-size: 1.15rem; text-align: center; color: var(--secondary-color); }
+header nav { grid-area: menu; }
+.perfil { grid-area: cuenta; justify-self: end; font: inherit; font-weight: 600; font-size: .9rem; padding: .5rem 1rem; border: 0; border-radius: 50px; background: var(--secondary-color); color: #fff; cursor: pointer; }
+@media (max-width: 767px) { header, header:has(nav) { grid-template-columns: 1fr auto; grid-template-areas: "marca cuenta" "menu menu"; } header h1 { text-align: left; } }
+.hero { max-width: none; padding: 3.5rem 1.5rem 7rem; color: #fff; background:
+  radial-gradient(circle at 10% 20%, #d9779f99, transparent 45%),
+  radial-gradient(circle at 90% 70%, #8b4a9c80, transparent 45%), var(--secondary-color); }
+.hero h2 { font-size: clamp(2rem, 6vw, 3.4rem); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; max-width: 16ch; margin-inline: auto; }
+.hero p { color: #fbe6ec; }
+.hero .saludo { font-weight: 700; font-size: 1.2rem; margin-bottom: .5rem; color: var(--bg-color); }
+.pastillas { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin-top: 1.8rem; }
+.pastillas a { color: #fff; text-decoration: none; border: 1px solid #ffffff66; border-radius: 50px; padding: .35rem 1.1rem; font-size: .9rem; }
+.pastillas a:hover { background: #fff; color: var(--secondary-color); }
+#servicios { padding-top: 0; margin-top: -4rem; position: relative; }
+.card { padding: 0 0 1.2rem; overflow: hidden; border: 0; box-shadow: 0 10px 30px #4a1f3522; }
+.portada { display: grid; place-items: center; height: 150px; margin-bottom: 1rem; font-size: 2rem; font-weight: 800; }
+.p1 { background: #9c3f64; color: #fff; }
+.p2 { background: #f4b8ca; color: var(--secondary-color); }
+.p3 { background: var(--secondary-color); color: var(--bg-color); }
+#cuenta { width: 100%; max-width: 340px; display: grid; gap: .7rem; }
+#cuenta label { display: grid; font-weight: 600; font-size: .9rem; }
+#cuenta input, #cuenta button { font: inherit; padding: .7rem 1rem; border-radius: 10px; }
+#cuenta input { border: 1px solid var(--primary-color); background: #fff; color: var(--secondary-color); }
+#cuenta input[readonly] { opacity: .65; }
+#cuenta .principal { background: var(--secondary-color); color: #fff; border: 0; cursor: pointer; }
+#cuenta .enlace { background: none; border: 0; padding: .2rem; text-decoration: underline; color: var(--secondary-color); cursor: pointer; }
