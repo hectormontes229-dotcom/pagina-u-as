@@ -9,17 +9,39 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header>
-    <h1>Are Nail Studio</h1>
-    <nav><a href="index.html">← Inicio</a></nav>
+  <header class="barra">
+    <span class="marca-logo" role="img" aria-label="Logo AG"></span>
+    <h1>Panel de administración</h1>
+    <a href="index.html?ver=1">Ver página</a>
   </header>
-  <main class="detalle-servicio">
-    <div class="encabezado-servicio"><h2>Agenda</h2><p id="aviso" role="status"></p></div>
+  <p id="aviso" role="status"></p>
+  <main class="panel">
     <section class="info-bloque">
       <div class="mes"><button type="button" id="antes">‹</button><strong id="titulo-mes"></strong><button type="button" id="despues">›</button></div>
       <div id="calendario"></div>
     </section>
-    <section class="info-bloque"><h3 id="titulo-dia">Citas del día</h3><div id="lista"></div></section>
+    <section class="info-bloque"><h3 id="titulo-dia"></h3><div id="lista"></div></section>
+    <div>
+      <form class="info-bloque campos" id="nueva">
+        <h3>Nueva cita</h3>
+        <label class="ancho">Nombre<input name="nombre" required maxlength="50"></label>
+        <label class="ancho">Teléfono (opcional)<input name="telefono" type="tel"></label>
+        <label>Fecha<input name="fecha" type="date" required></label>
+        <label>Hora<input name="hora" type="time" required></label>
+        <label>Manicure<input type="number" name="manicure" min="0" max="4" value="0"></label><label>Pedicure<input type="number" name="pedicure" min="0" max="4" value="0"></label><label>Acrílicas<input type="number" name="acrilicas" min="0" max="4" value="0"></label>
+        <label>Personas<input type="number" name="personas" min="1" max="4" value="1"></label>
+        <button class="ancho">Agendar</button>
+      </form>
+      <form class="info-bloque campos" id="cierre">
+        <h3>Descansos y horario</h3>
+        <label>Desde<input name="desde" type="date" required></label>
+        <label>Hasta<input name="hasta" type="date" required></label>
+        <label class="ancho">Qué cambia<select name="tipo"><option value="no">No trabajo</option><option value="hora">Cambiar hora de cierre</option><option value="normal">Volver al horario normal</option></select></label>
+        <label class="ancho">Cierro a las<input name="hora" type="time" value="18:00"></label>
+        <button class="ancho">Guardar</button>
+        <div class="ancho" id="confirmar" hidden><p></p><button type="button" id="si">Sí, cancelar citas</button> <button type="button" id="no">No</button></div>
+      </form>
+    </div>
   </main>
   <script src="intro.js"></script>
   <script src="admin.js"></script>

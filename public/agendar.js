@@ -8,7 +8,7 @@
 
   const iso = (d) => d.toLocaleDateString('sv-SE');
   const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Cancun' });
-  const tope = iso(new Date(Date.now() + 89 * 864e5));
+  const tope = iso(new Date(Date.parse(hoy) + 31 * 864e5 + 43200000));
   const hora = (m) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m < 720 ? 'a.m.' : 'p.m.'}`;
   const largo = (f) => new Date(`${f}T12:00`).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
   const boton = (texto, accion) => {
@@ -17,7 +17,7 @@
     return b;
   };
 
-  let mes = new Date(`${hoy.slice(0, 7)}-01T12:00`), fecha = null, inicio = null, consulta = 0;
+  let mes = new Date(`${hoy.slice(0, 7)}-01T12:00`), fecha = null, cerrados = [], inicio = null, consulta = 0;
 
   async function api(ruta, method = 'GET', datos) {
     const token = window.cuenta.token();
@@ -58,7 +58,7 @@
     for (let i = 1; i <= dias; i++) {
       const f = iso(new Date(mes.getFullYear(), mes.getMonth(), i, 12));
       const b = boton(i, () => { fecha = f; calendario(); horas(); });
-      b.disabled = f < hoy || f > tope;
+      b.disabled = f < hoy || f > tope || cerrados.includes(f);
       if (f === fecha) b.className = 'elegido';
       if (i === 1) b.style.gridColumnStart = ((mes.getDay() + 6) % 7) + 1;
       caja.append(b);
@@ -100,6 +100,10 @@
       $('#mis-citas div').replaceChildren(...citas.map((c) => {
         const fila = document.createElement('div');
         fila.className = 'fila';
+        if (c.estado === 'cancelada') {
+          fila.textContent = `${largo(c.fecha)}, ${hora(c.inicio)}: CANCELADA por el salón`;
+          return fila;
+        }
         fila.append(`${largo(c.fecha)}, ${hora(c.inicio)}: ${c.servicios}`, boton('Cancelar', async (e) => {
           const b = e.target;
           if (b.textContent === 'Cancelar') return (b.textContent = '¿Seguro?');
@@ -133,4 +137,5 @@
   };
 
   servicios(); calendario(); horas(); misCitas();
+  api('/api/cerrados').then((r) => { cerrados = r.cerrados; calendario(); }).catch(() => {});
 })();

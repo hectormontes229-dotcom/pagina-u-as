@@ -329,3 +329,26 @@ button.btn-whatsapp { border: 0; font-family: inherit; cursor: pointer; }
 .cita .fila { flex-wrap: wrap; justify-content: flex-start; }
 .cita .fila > button:first-of-type { margin-left: 0; }
 .cita .fila > :first-child { margin-right: 0; }
+
+/* Panel amplio y adaptable */
+#cuenta .motivo { white-space: pre-line; }
+.barra, header.barra:has(nav) { display: flex; flex-direction: row; justify-content: flex-start; flex-wrap: wrap; gap: 1rem; padding: .6rem 1rem; }
+.barra h1 { margin-right: auto; font-size: 1rem; }
+.barra .perfil { grid-area: auto; }
+.barra a { color: var(--secondary-color); }
+.marca-logo { width: 52px; height: 48px; background: var(--secondary-color); -webkit-mask: url(logo.png) center / contain no-repeat; mask: url(logo.png) center / contain no-repeat; }
+#aviso { text-align: center; font-weight: 700; padding: .4rem; }
+.panel { display: grid; gap: 1rem; padding: 0 1rem 2rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 750px) { .panel { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .panel { grid-template-columns: 1.1fr 1fr 1fr; } }
+.panel .info-bloque { margin: 0 0 1rem; padding: 1rem; }
+.panel button, .panel input, .panel select { font: inherit; max-width: 100%; min-width: 0; padding: .45rem .5rem; border: 1px solid #f2c4d0; border-radius: 10px; background: #fff; color: var(--secondary-color); }
+.panel button { cursor: pointer; }
+.campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.campos h3, .campos .ancho { grid-column: 1 / -1; }
+.campos label { display: grid; font-size: .85rem; font-weight: 600; }
+.campos > button { background: var(--secondary-color) !important; color: #fff !important; }
+.panel #calendario button { padding: .45rem 0; }
+.panel #calendario button.libre { background: #ddd; text-decoration: line-through; }
+.panel #calendario button.corto { border: 2px dashed var(--primary-color); }
+.panel #calendario button.elegido { background: var(--secondary-color); color: #fff; }

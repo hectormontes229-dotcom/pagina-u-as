@@ -61,12 +61,23 @@
   }
   const visitas = () => {
     if (clienta) $('.motivo').textContent = `Citas a las que has asistido: ${clienta.visitas}. Para cambiar tu teléfono, pídelo en el salón.`;
+    api('/api/citas', 'GET').then(({ citas }) => {
+      const lineas = citas.map((c) => `${c.fecha.split('-').reverse().join('/')}: ${c.servicios}${c.estado === 'cancelada' ? ' (CANCELADA por el salón)' : ''}`);
+      if (modo === 'perfil' && lineas.length) $('.motivo').textContent += `\nTus citas:\n${lineas.join('\n')}`;
+    }).catch(() => {});
   };
   const abrir = () => { capa.hidden = false; document.body.style.overflow = 'hidden'; };
   const cerrar = () => { clearTimeout(espera); capa.hidden = true; document.body.style.overflow = ''; };
 
   function pintar() {
-    document.querySelector('.perfil').textContent = sesion ? 'Mi perfil' : 'Iniciar sesión';
+    document.querySelector('.perfil').textContent = sesion ? clienta?.nombre || 'Mi perfil' : 'Iniciar sesión';
+    // La administradora entra directo a su panel
+    try {
+      if (location.search.includes('ver=1')) sessionStorage.setItem('ver', '1');
+      if (clienta?.rol === 'admin' && document.querySelector('.hero') && !sessionStorage.getItem('ver')) {
+        setTimeout(() => location.replace('admin.html'), document.getElementById('bienvenida').hidden ? 0 : 3200);
+      }
+    } catch {}
     const saludo = document.querySelector('.saludo');
     if (saludo) saludo.textContent = clienta ? `Hola, ${clienta.nombre}` : 'Bienvenida';
   }
