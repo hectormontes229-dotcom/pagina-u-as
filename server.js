@@ -72,8 +72,8 @@ const excede = (clave, max) => {
   return intentos.get(clave) > max;
 };
 
-async function tabla(consulta, method = 'GET', body) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/clientas?${consulta}`, {
+async function tabla(consulta, method = 'GET', body, nombre = 'clientas') {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${nombre}?${consulta}`, {
     method,
     headers: { apikey: SUPABASE_SECRET_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' },
     body: body && JSON.stringify(body)
@@ -174,6 +174,82 @@ app.put('/api/perfil', json, ruta(async (req, res) => {
   const [fila] = await tabla(`id=eq.${id}`, 'PATCH', { nombre, apellido });
   if (!fila) return fallo(res, 401, 'Vuelve a iniciar sesión.');
   res.json({ clienta: publico(fila) });
+}));
+
+// Citas: minutos desde medianoche, hora de Cancún
+const SERVICIOS = { manicure: ['Manicure SPA', 210], pedicure: ['Pedicure SPA', 210], acrilicas: ['Uñas Acrílicas', 270] };
+const ABRE = 7 * 60, CIERRA = 20 * 60, ESPACIO = 10;
+const ahora = () => {
+  const [fecha, hora] = new Date().toLocaleString('sv-SE', { timeZone: 'America/Cancun' }).split(' ');
+  const [h, m] = hora.split(':').map(Number);
+  return { fecha, minutos: h * 60 + m };
+};
+const fechaValida = (f) => {
+  const limite = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(f) && !isNaN(Date.parse(f)) && f >= ahora().fecha && f <= limite;
+};
+function pedido(datos) {
+  let duracion = 0;
+  const partes = [];
+  for (const [clave, [nombre, min]] of Object.entries(SERVICIOS)) {
+    const n = Math.min(Math.max(parseInt(datos?.[clave]) || 0, 0), 4);
+    if (n) { duracion += n * min; partes.push(`${n} x ${nombre}`); }
+  }
+  return { duracion, servicios: partes.join(', ') };
+}
+async function libres(fecha, duracion) {
+  const ocupadas = await tabla(`fecha=eq.${fecha}&select=inicio,fin`, 'GET', undefined, 'citas');
+  const inicios = new Set(ocupadas.map((o) => o.fin + ESPACIO));
+  for (let t = ABRE; t < CIERRA; t += 30) inicios.add(t);
+  const hoy = ahora();
+  return [...inicios].sort((a, b) => a - b).filter((t) =>
+    t + duracion <= CIERRA &&
+    (fecha > hoy.fecha || t > hoy.minutos) &&
+    ocupadas.every((o) => t >= o.fin + ESPACIO || t + duracion + ESPACIO <= o.inicio));
+}
+
+app.get('/api/horarios', ruta(async (req, res) => {
+  const { duracion } = pedido(req.query);
+  const fecha = String(req.query.fecha);
+  if (!duracion || !fechaValida(fecha)) return fallo(res, 400, 'Elige un servicio y una fecha válida.');
+  res.json({ horarios: await libres(fecha, duracion) });
+}));
+
+const mias = (id) => tabla(`clienta_id=eq.${id}&fecha=gte.${ahora().fecha}&order=fecha,inicio`, 'GET', undefined, 'citas');
+
+app.get('/api/citas', ruta(async (req, res) => {
+  const id = leerSesion(req);
+  if (!id) return fallo(res, 401, 'Vuelve a iniciar sesión.');
+  res.json({ citas: await mias(id) });
+}));
+
+app.post('/api/citas', json, ruta(async (req, res) => {
+  const id = leerSesion(req);
+  if (!id) return fallo(res, 401, 'Vuelve a iniciar sesión.');
+  const { duracion, servicios } = pedido(req.body);
+  const fecha = String(req.body?.fecha);
+  const inicio = Number(req.body?.inicio);
+  const personas = Math.min(Math.max(parseInt(req.body?.personas) || 1, 1), 4);
+  if (!duracion || !fechaValida(fecha)) return fallo(res, 400, 'Revisa los datos de tu cita.');
+  if ((await mias(id)).length >= 2) return fallo(res, 409, 'Ya tienes 2 citas apartadas. Cancela una para agendar otra.');
+  const ocupado = 'Ese horario ya no está disponible. Elige otro.';
+  if (!(await libres(fecha, duracion)).includes(inicio)) return fallo(res, 409, ocupado);
+  try {
+    const [cita] = await tabla('', 'POST',
+      { clienta_id: id, fecha, inicio, fin: inicio + duracion, personas, servicios }, 'citas');
+    res.json({ cita });
+  } catch (error) {
+    // La base de datos rechaza dos citas empalmadas aunque lleguen a la vez
+    if (error.message.includes('23P01')) return fallo(res, 409, ocupado);
+    throw error;
+  }
+}));
+
+app.delete('/api/citas/:id', ruta(async (req, res) => {
+  const id = leerSesion(req);
+  if (!id) return fallo(res, 401, 'Vuelve a iniciar sesión.');
+  await tabla(`id=eq.${Number(req.params.id) || 0}&clienta_id=eq.${id}`, 'DELETE', undefined, 'citas');
+  res.json({ ok: true });
 }));
 
 // Errores de subida (por ejemplo, imagen demasiado grande)
