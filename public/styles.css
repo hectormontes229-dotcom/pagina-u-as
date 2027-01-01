@@ -320,3 +320,12 @@ header nav { grid-area: menu; }
 .detalle-servicio button:disabled { opacity: .35; cursor: default; }
 button.btn-whatsapp { border: 0; font-family: inherit; cursor: pointer; }
 #resumen { margin-bottom: .8rem; font-weight: 600; }
+
+/* Administración */
+.admin { text-align: center; font-weight: 700; color: var(--primary-color); }
+#calendario button.con-citas { background: var(--bg-color); font-weight: 800; }
+#calendario button.elegido.con-citas { background: var(--secondary-color); }
+.cita { padding: 1rem 0; border-bottom: 1px solid #f2c4d0; }
+.cita .fila { flex-wrap: wrap; justify-content: flex-start; }
+.cita .fila > button:first-of-type { margin-left: 0; }
+.cita .fila > :first-child { margin-right: 0; }

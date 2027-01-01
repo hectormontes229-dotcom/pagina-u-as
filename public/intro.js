@@ -15,6 +15,7 @@
       <label data-en="registro entrar perfil">Teléfono (10 dígitos) <input name="telefono" type="tel" autocomplete="tel-national" maxlength="18"></label>
       <label data-en="registro entrar">PIN de 6 dígitos <input name="pin" type="password" inputmode="numeric" pattern="\\d{6}" maxlength="6"></label>
       <p class="error" role="alert"></p>
+      <a class="admin" href="admin.html" hidden>Panel de administración</a>
       <button class="principal"></button>
       <button type="button" class="enlace cambiar"></button>
       <button type="button" class="enlace salir">Cerrar sesión</button>
@@ -42,6 +43,8 @@
     $('.cambiar').textContent = cambiar;
     $('.cambiar').hidden = !cambiar;
     $('.salir').hidden = modo !== 'perfil';
+    $('.admin').hidden = modo !== 'perfil' || clienta?.rol !== 'admin';
+    if (modo === 'perfil') visitas();
     $('.cerrar').textContent = modo === 'perfil' ? 'Volver' : 'Continuar sin registrarme';
     $('.error').textContent = '';
     form.querySelectorAll('[data-en]').forEach((l) => {
@@ -56,6 +59,9 @@
     capa.classList.add('con-form');
     abrir();
   }
+  const visitas = () => {
+    if (clienta) $('.motivo').textContent = `Citas a las que has asistido: ${clienta.visitas}. Para cambiar tu teléfono, pídelo en el salón.`;
+  };
   const abrir = () => { capa.hidden = false; document.body.style.overflow = 'hidden'; };
   const cerrar = () => { clearTimeout(espera); capa.hidden = true; document.body.style.overflow = ''; };
 
@@ -89,7 +95,12 @@
     espera = setTimeout(() => (sesion ? cerrar() : mostrar('registro')), 3200);
   }
 
-  document.querySelector('.perfil').onclick = () => mostrar(sesion ? 'perfil' : 'entrar');
+  document.querySelector('.perfil').onclick = async () => {
+    if (sesion) {
+      try { clienta = (await api('/api/perfil', 'GET')).clienta; } catch (e) { if (e.status === 401) olvidar(); }
+    }
+    mostrar(sesion ? 'perfil' : 'entrar');
+  };
   document.addEventListener('click', (e) => {
     const enlace = e.target.closest('a[href*="wa.me"]');
     if (!enlace) return;
