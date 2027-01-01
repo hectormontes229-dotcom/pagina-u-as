@@ -203,13 +203,13 @@ function pedido(datos) {
 }
 async function libres(fecha, duracion) {
   const ocupadas = await tabla(`fecha=eq.${fecha}&estado=neq.cancelada&select=inicio,fin`, 'GET', undefined, 'citas');
-  const [especial] = await tabla(`fecha=eq.${fecha}&select=cierre`, 'GET', undefined, 'dias');
-  const cierre = especial ? especial.cierre : CIERRA;
+  const [especial] = await tabla(`fecha=eq.${fecha}&select=abre,cierre`, 'GET', undefined, 'dias');
+  const { abre, cierre } = especial || { abre: ABRE, cierre: CIERRA };
   const inicios = new Set(ocupadas.map((o) => o.fin + ESPACIO));
-  for (let t = ABRE; t < CIERRA; t += 30) inicios.add(t);
+  for (let t = abre; t < cierre; t += 30) inicios.add(t);
   const hoy = ahora();
   return [...inicios].sort((a, b) => a - b).filter((t) =>
-    t + duracion <= cierre &&
+    t >= abre && t + duracion <= cierre &&
     (fecha > hoy.fecha || t > hoy.minutos) &&
     ocupadas.every((o) => t >= o.fin + ESPACIO || t + duracion + ESPACIO <= o.inicio));
 }
@@ -267,14 +267,14 @@ const soloRolAdmin = (fn) => ruta(async (req, res) => {
 });
 
 app.get('/api/admin/citas', soloRolAdmin(async (req, res) => {
-  const mes = String(req.query.mes);
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return fallo(res, 400, 'Mes no válido.');
-  const [a, m] = mes.split('-').map(Number);
-  const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
-  const dias = await tabla(`fecha=gte.${mes}-01&fecha=lte.${mes}-${ultimo}`, 'GET', undefined, 'dias');
-  res.json({ dias, citas: await tabla(
-    `fecha=gte.${mes}-01&fecha=lte.${mes}-${ultimo}&order=fecha,inicio&select=*,clientas(nombre,apellido,telefono)`,
-    'GET', undefined, 'citas') });
+  const desde = String(req.query.desde);
+  const hasta = String(req.query.hasta);
+  if (!esFecha(desde) || !esFecha(hasta)) return fallo(res, 400, 'Fechas no válidas.');
+  const rango = `fecha=gte.${desde}&fecha=lte.${hasta}`;
+  res.json({
+    dias: await tabla(rango, 'GET', undefined, 'dias'),
+    citas: await tabla(`${rango}&order=fecha,inicio&select=*,clientas(nombre,apellido,telefono)`, 'GET', undefined, 'citas')
+  });
 }));
 
 app.patch('/api/admin/citas/:id', json, soloRolAdmin(async (req, res) => {
@@ -321,28 +321,23 @@ app.post('/api/admin/citas', json, soloRolAdmin(async (req, res) => {
 }));
 
 app.put('/api/admin/dias', json, soloRolAdmin(async (req, res) => {
-  const { desde, hasta, cierre, confirmar } = req.body || {};
-  const total = (Date.parse(hasta) - Date.parse(desde)) / 864e5 + 1;
-  const normal = cierre === null;
-  if (!esFecha(desde) || !esFecha(hasta) || !(total >= 1 && total <= 366) ||
-      !(normal || (Number.isInteger(cierre) && cierre >= 0 && cierre < 1440))) {
-    return fallo(res, 400, 'Revisa las fechas y la hora.');
+  const { fecha, normal, confirmar } = req.body || {};
+  const abre = normal ? ABRE : Number(req.body?.abre);
+  const cierre = normal ? CIERRA : Number(req.body?.cierre);
+  const cerrado = abre === 0 && cierre === 0;
+  if (!esFecha(fecha) || !(cerrado || (Number.isInteger(abre) && Number.isInteger(cierre) && abre >= 0 && cierre > abre && cierre < 1440))) {
+    return fallo(res, 400, 'La hora de cierre debe ser después de la de apertura.');
   }
-  const rango = `fecha=gte.${desde}&fecha=lte.${hasta}`;
-  const limite = normal ? CIERRA : cierre;
-  const afectadas = await tabla(`${rango}&estado=eq.pendiente&fin=gt.${limite}&select=id`, 'GET', undefined, 'citas');
+  const afectadas = await tabla(
+    `fecha=eq.${fecha}&estado=eq.pendiente&or=(inicio.lt.${abre},fin.gt.${cierre})&select=id`, 'GET', undefined, 'citas');
   if (afectadas.length && !confirmar) {
     return res.status(409).json({ error: `Tienes ${afectadas.length} cita(s) agendada(s). ¿Desea continuar con la cancelación?`, confirmar: true });
   }
   if (afectadas.length) {
     await tabla(`id=in.(${afectadas.map((c) => c.id)})`, 'PATCH', { estado: 'cancelada' }, 'citas');
   }
-  await tabla(rango, 'DELETE', undefined, 'dias');
-  if (!normal) {
-    const filas = Array.from({ length: total }, (_, i) =>
-      ({ fecha: new Date(Date.parse(desde) + i * 864e5).toISOString().slice(0, 10), cierre }));
-    await tabla('', 'POST', filas, 'dias');
-  }
+  await tabla(`fecha=eq.${fecha}`, 'DELETE', undefined, 'dias');
+  if (!normal) await tabla('', 'POST', { fecha, abre, cierre }, 'dias');
   res.json({ canceladas: afectadas.length });
 }));
 
