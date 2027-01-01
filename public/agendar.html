@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="only light">
+  <meta name="darkreader-lock">
+  <title>Agendar cita | Are Nail Studio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>Are Nail Studio</h1>
+    <nav><a href="index.html">← Inicio</a></nav>
+  </header>
+  <main class="detalle-servicio">
+    <section class="info-bloque">
+      <h3>1. ¿Qué servicios quieren?</h3>
+      <p class="nota-precios">Suma un servicio por cada persona que lo quiera.</p>
+      <div id="servicios-cita"></div>
+      <label class="fila">Personas <select id="personas"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+    </section>
+    <section class="info-bloque">
+      <h3>2. Elige el día</h3>
+      <div class="mes"><button type="button" id="antes">‹</button><strong id="titulo-mes"></strong><button type="button" id="despues">›</button></div>
+      <div id="calendario"></div>
+    </section>
+    <section class="info-bloque">
+      <h3>3. Elige la hora</h3>
+      <div id="horas"></div>
+    </section>
+    <div class="accion-servicio">
+      <p id="resumen" role="status"></p>
+      <button type="button" id="agendar" class="btn-whatsapp" disabled>Agendar cita</button>
+    </div>
+    <section class="info-bloque" id="mis-citas" hidden><h3>Mis citas</h3><div></div></section>
+  </main>
+  <script src="intro.js"></script>
+  <script src="agendar.js"></script>
+</body>
+</html>

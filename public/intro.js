@@ -77,6 +77,7 @@
   }
   const olvidar = () => { sesion = clienta = null; guardado.set(null); pintar(); };
 
+  window.cuenta = { token: () => sesion, pedir: (m) => mostrar('registro', m) };
   pintar();
   if (sesion) api('/api/perfil', 'GET').then((r) => { clienta = r.clienta; pintar(); })
     .catch((e) => { if (e.status === 401) olvidar(); });
@@ -91,14 +92,21 @@
   document.querySelector('.perfil').onclick = () => mostrar(sesion ? 'perfil' : 'entrar');
   document.addEventListener('click', (e) => {
     const enlace = e.target.closest('a[href*="wa.me"]');
-    if (!enlace || sesion) return;
+    if (!enlace) return;
+    if (enlace.textContent.includes('Agendar')) {
+      e.preventDefault();
+      const s = location.pathname.match(/manicure|pedicure|acrilicas/)?.[0];
+      location.href = `agendar.html${s ? `?s=${s}` : ''}`;
+      return;
+    }
+    if (sesion) return;
     e.preventDefault();
     destino = enlace.href;
-    mostrar('registro', 'Para agendar tu cita crea tu cuenta o inicia sesión.');
+    mostrar('registro', 'Para escribirnos crea tu cuenta o inicia sesión.');
   });
   $('.cambiar').onclick = () => mostrar(modo === 'registro' ? 'entrar' : 'registro');
   $('.cerrar').onclick = () => { destino = null; cerrar(); };
-  $('.salir').onclick = () => { olvidar(); form.reset(); cerrar(); };
+  $('.salir').onclick = () => { olvidar(); location.reload(); };
 
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -114,6 +122,7 @@
       pintar();
       form.reset();
       cerrar();
+      document.dispatchEvent(new Event('sesion'));
       if (destino) location.href = destino;
     } catch (err) {
       if (modo === 'perfil' && err.status === 401) { olvidar(); mostrar('entrar', err.message); }

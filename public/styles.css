@@ -307,3 +307,16 @@ header nav { grid-area: menu; }
 #cuenta input[readonly] { opacity: .65; }
 #cuenta .principal { background: var(--secondary-color); color: #fff; border: 0; cursor: pointer; }
 #cuenta .enlace { background: none; border: 0; padding: .2rem; text-decoration: underline; color: var(--secondary-color); cursor: pointer; }
+
+/* Calendario y citas */
+.fila { display: flex; align-items: center; gap: .8rem; padding: .5rem 0; }
+.fila { justify-content: space-between; }
+.fila > button:first-of-type { margin-left: auto; }
+.mes { display: flex; justify-content: space-between; align-items: center; margin-bottom: .8rem; text-transform: capitalize; }
+#calendario { display: grid; grid-template-columns: repeat(7, 1fr); gap: .3rem; text-align: center; }
+#horas { display: flex; flex-wrap: wrap; gap: .5rem; }
+.detalle-servicio button:not(.btn-whatsapp), .detalle-servicio select { font: inherit; min-width: 2.4rem; padding: .45rem .6rem; border: 1px solid #f2c4d0; border-radius: 10px; background: #fff; color: var(--secondary-color); cursor: pointer; }
+.detalle-servicio button.elegido { background: var(--secondary-color) !important; color: #fff !important; }
+.detalle-servicio button:disabled { opacity: .35; cursor: default; }
+button.btn-whatsapp { border: 0; font-family: inherit; cursor: pointer; }
+#resumen { margin-bottom: .8rem; font-weight: 600; }
