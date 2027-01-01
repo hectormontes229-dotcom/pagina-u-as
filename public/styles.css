@@ -352,3 +352,16 @@ button.btn-whatsapp { border: 0; font-family: inherit; cursor: pointer; }
 .panel #calendario button.libre { background: #ddd; text-decoration: line-through; }
 .panel #calendario button.corto { border: 2px dashed var(--primary-color); }
 .panel #calendario button.elegido { background: var(--secondary-color); color: #fff; }
+
+/* Panel: calendario y listas, con ventana por fecha */
+@media (min-width: 750px) { .panel { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+.semana { margin-top: 1.5rem; }
+dialog { margin: auto; width: min(92vw, 420px); max-height: 90dvh; overflow-y: auto; padding: 1.2rem; border: 0; border-radius: 16px; color: var(--secondary-color); }
+dialog::backdrop { background: #4a1f3599; }
+dialog h3 { text-transform: capitalize; margin-bottom: .8rem; }
+dialog .mensaje { font-weight: 700; margin-bottom: .6rem; }
+dialog .contenido { display: grid; gap: .6rem; margin-bottom: .6rem; }
+dialog button, dialog input { font: inherit; width: 100%; min-width: 0; padding: .65rem; border: 1px solid var(--primary-color); border-radius: 10px; background: #fff; color: var(--secondary-color); }
+dialog button { cursor: pointer; }
+dialog .principal { background: var(--secondary-color); color: #fff; }
+dialog .cerrar { border: 0; text-decoration: underline; }

@@ -19,30 +19,17 @@
     <section class="info-bloque">
       <div class="mes"><button type="button" id="antes">‹</button><strong id="titulo-mes"></strong><button type="button" id="despues">›</button></div>
       <div id="calendario"></div>
+      <p class="nota-precios">Toca una fecha para agendar, cambiar el horario o marcar que no trabajas.</p>
     </section>
-    <section class="info-bloque"><h3 id="titulo-dia"></h3><div id="lista"></div></section>
-    <div>
-      <form class="info-bloque campos" id="nueva">
-        <h3>Nueva cita</h3>
-        <label class="ancho">Nombre<input name="nombre" required maxlength="50"></label>
-        <label class="ancho">Teléfono (opcional)<input name="telefono" type="tel"></label>
-        <label>Fecha<input name="fecha" type="date" required></label>
-        <label>Hora<input name="hora" type="time" required></label>
-        <label>Manicure<input type="number" name="manicure" min="0" max="4" value="0"></label><label>Pedicure<input type="number" name="pedicure" min="0" max="4" value="0"></label><label>Acrílicas<input type="number" name="acrilicas" min="0" max="4" value="0"></label>
-        <label>Personas<input type="number" name="personas" min="1" max="4" value="1"></label>
-        <button class="ancho">Agendar</button>
-      </form>
-      <form class="info-bloque campos" id="cierre">
-        <h3>Descansos y horario</h3>
-        <label>Desde<input name="desde" type="date" required></label>
-        <label>Hasta<input name="hasta" type="date" required></label>
-        <label class="ancho">Qué cambia<select name="tipo"><option value="no">No trabajo</option><option value="hora">Cambiar hora de cierre</option><option value="normal">Volver al horario normal</option></select></label>
-        <label class="ancho">Cierro a las<input name="hora" type="time" value="18:00"></label>
-        <button class="ancho">Guardar</button>
-        <div class="ancho" id="confirmar" hidden><p></p><button type="button" id="si">Sí, cancelar citas</button> <button type="button" id="no">No</button></div>
-      </form>
-    </div>
+    <section class="info-bloque">
+      <h3 id="titulo-dia"></h3><div id="lista"></div>
+      <h3 class="semana">Citas de la semana</h3><div id="lista-semana"></div>
+    </section>
   </main>
+  <dialog id="dia">
+    <h3></h3><p class="mensaje" role="alert"></p><div class="contenido"></div>
+    <button type="button" class="cerrar">Cerrar</button>
+  </dialog>
   <script src="intro.js"></script>
   <script src="admin.js"></script>
 </body>
