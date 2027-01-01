@@ -78,6 +78,12 @@
         setTimeout(() => location.replace('admin.html'), document.getElementById('bienvenida').hidden ? 0 : 3200);
       }
     } catch {}
+    // El panel solo se muestra con una sesión de administración
+    const enPanel = !!document.querySelector('.panel');
+    if (enPanel) {
+      document.querySelector('.panel').hidden = clienta?.rol !== 'admin';
+      if (!sesion || (clienta && clienta.rol !== 'admin')) location.replace('index.html');
+    }
     const saludo = document.querySelector('.saludo');
     if (saludo) saludo.textContent = clienta ? `Hola, ${clienta.nombre}` : 'Bienvenida';
   }
@@ -95,6 +101,7 @@
   const olvidar = () => { sesion = clienta = null; guardado.set(null); pintar(); };
 
   window.cuenta = { token: () => sesion, pedir: (m) => mostrar('registro', m) };
+  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
   pintar();
   if (sesion) api('/api/perfil', 'GET').then((r) => { clienta = r.clienta; pintar(); })
     .catch((e) => { if (e.status === 401) olvidar(); });
@@ -128,7 +135,12 @@
   });
   $('.cambiar').onclick = () => mostrar(modo === 'registro' ? 'entrar' : 'registro');
   $('.cerrar').onclick = () => { destino = null; cerrar(); };
-  $('.salir').onclick = () => { olvidar(); location.reload(); };
+  $('.salir').onclick = () => {
+    sesion = clienta = null;
+    guardado.set(null);
+    try { sessionStorage.removeItem('ver'); } catch {}
+    location.replace('index.html');
+  };
 
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -146,6 +158,14 @@
       cerrar();
       document.dispatchEvent(new Event('sesion'));
       if (destino) location.href = destino;
+      else if (modo !== 'perfil') {
+        // Administración va a su panel; clientas al inicio (o siguen agendando)
+        const pagina = clienta.rol === 'admin' ? 'admin.html' : 'index.html';
+        const agendando = clienta.rol !== 'admin' && location.pathname.endsWith('agendar.html');
+        try { sessionStorage.removeItem('ver'); } catch {}
+        if (!agendando && !document.querySelector(pagina === 'index.html' ? '.hero' : '.panel')) location.replace(pagina);
+        else if (clienta.rol === 'admin') pintar();
+      }
     } catch (err) {
       if (modo === 'perfil' && err.status === 401) { olvidar(); mostrar('entrar', err.message); }
       else $('.error').textContent = err.message || 'No hay conexión.';
