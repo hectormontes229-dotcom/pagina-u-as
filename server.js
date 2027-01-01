@@ -189,7 +189,7 @@ const ahora = () => {
   return { fecha, minutos: h * 60 + m };
 };
 const fechaValida = (f) => {
-  const limite = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
+  const limite = new Date(Date.parse(ahora().fecha) + 31 * 864e5).toISOString().slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(f) && !isNaN(Date.parse(f)) && f >= ahora().fecha && f <= limite;
 };
 function pedido(datos) {
@@ -202,12 +202,14 @@ function pedido(datos) {
   return { duracion, servicios: partes.join(', ') };
 }
 async function libres(fecha, duracion) {
-  const ocupadas = await tabla(`fecha=eq.${fecha}&select=inicio,fin`, 'GET', undefined, 'citas');
+  const ocupadas = await tabla(`fecha=eq.${fecha}&estado=neq.cancelada&select=inicio,fin`, 'GET', undefined, 'citas');
+  const [especial] = await tabla(`fecha=eq.${fecha}&select=cierre`, 'GET', undefined, 'dias');
+  const cierre = especial ? especial.cierre : CIERRA;
   const inicios = new Set(ocupadas.map((o) => o.fin + ESPACIO));
   for (let t = ABRE; t < CIERRA; t += 30) inicios.add(t);
   const hoy = ahora();
   return [...inicios].sort((a, b) => a - b).filter((t) =>
-    t + duracion <= CIERRA &&
+    t + duracion <= cierre &&
     (fecha > hoy.fecha || t > hoy.minutos) &&
     ocupadas.every((o) => t >= o.fin + ESPACIO || t + duracion + ESPACIO <= o.inicio));
 }
@@ -219,7 +221,7 @@ app.get('/api/horarios', ruta(async (req, res) => {
   res.json({ horarios: await libres(fecha, duracion) });
 }));
 
-const mias = (id) => tabla(`clienta_id=eq.${id}&estado=eq.pendiente&fecha=gte.${ahora().fecha}&order=fecha,inicio`, 'GET', undefined, 'citas');
+const mias = (id) => tabla(`clienta_id=eq.${id}&estado=in.(pendiente,cancelada)&fecha=gte.${ahora().fecha}&order=fecha,inicio`, 'GET', undefined, 'citas');
 
 app.get('/api/citas', ruta(async (req, res) => {
   const id = leerSesion(req);
@@ -235,7 +237,7 @@ app.post('/api/citas', json, ruta(async (req, res) => {
   const inicio = Number(req.body?.inicio);
   const personas = Math.min(Math.max(parseInt(req.body?.personas) || 1, 1), 4);
   if (!duracion || !fechaValida(fecha)) return fallo(res, 400, 'Revisa los datos de tu cita.');
-  if ((await mias(id)).length >= 2) return fallo(res, 409, 'Ya tienes 2 citas apartadas. Cancela una para agendar otra.');
+  if ((await mias(id)).filter((c) => c.estado === 'pendiente').length >= 2) return fallo(res, 409, 'Ya tienes 2 citas apartadas. Cancela una para agendar otra.');
   const ocupado = 'Ese horario ya no está disponible. Elige otro.';
   if (!(await libres(fecha, duracion)).includes(inicio)) return fallo(res, 409, ocupado);
   try {
@@ -269,7 +271,8 @@ app.get('/api/admin/citas', soloRolAdmin(async (req, res) => {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return fallo(res, 400, 'Mes no válido.');
   const [a, m] = mes.split('-').map(Number);
   const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
-  res.json({ citas: await tabla(
+  const dias = await tabla(`fecha=gte.${mes}-01&fecha=lte.${mes}-${ultimo}`, 'GET', undefined, 'dias');
+  res.json({ dias, citas: await tabla(
     `fecha=gte.${mes}-01&fecha=lte.${mes}-${ultimo}&order=fecha,inicio&select=*,clientas(nombre,apellido,telefono)`,
     'GET', undefined, 'citas') });
 }));
@@ -277,13 +280,70 @@ app.get('/api/admin/citas', soloRolAdmin(async (req, res) => {
 app.patch('/api/admin/citas/:id', json, soloRolAdmin(async (req, res) => {
   const estado = req.body?.estado;
   if (!['asistio', 'no_asistio', 'pendiente'].includes(estado)) return fallo(res, 400, 'Estado no válido.');
-  await tabla(`id=eq.${Number(req.params.id) || 0}&fecha=lte.${ahora().fecha}`, 'PATCH', { estado }, 'citas');
+  await tabla(`id=eq.${Number(req.params.id) || 0}&estado=neq.cancelada&fecha=lte.${ahora().fecha}`, 'PATCH', { estado }, 'citas');
   res.json({ ok: true });
 }));
 
 app.delete('/api/admin/citas/:id', soloRolAdmin(async (req, res) => {
-  await tabla(`id=eq.${Number(req.params.id) || 0}`, 'DELETE', undefined, 'citas');
+  await tabla(`id=eq.${Number(req.params.id) || 0}`, 'PATCH', { estado: 'cancelada' }, 'citas');
   res.json({ ok: true });
+}));
+
+const esFecha = (f) => /^\d{4}-\d{2}-\d{2}$/.test(f) && !isNaN(Date.parse(f));
+
+app.get('/api/cerrados', ruta(async (req, res) => {
+  const dias = await tabla(`cierre=eq.0&fecha=gte.${ahora().fecha}&select=fecha`, 'GET', undefined, 'dias');
+  res.json({ cerrados: dias.map((d) => d.fecha) });
+}));
+
+app.post('/api/admin/citas', json, soloRolAdmin(async (req, res) => {
+  const { duracion, servicios } = pedido(req.body);
+  const fecha = String(req.body?.fecha);
+  const inicio = Number(req.body?.inicio);
+  const nombre = limpiar(req.body?.nombre);
+  const telefono = String(req.body?.telefono ?? '').replace(/\D/g, '').slice(-10);
+  const personas = Math.min(Math.max(parseInt(req.body?.personas) || 1, 1), 4);
+  if (!duracion || !esFecha(fecha) || !(inicio >= 0 && inicio < 1440) || !nombre) {
+    return fallo(res, 400, 'Completa nombre, servicio, fecha y hora.');
+  }
+  // Si el teléfono ya tiene cuenta, la cita aparece en su perfil
+  const [cuenta] = telefono.length === 10 ? await tabla(`telefono=eq.${telefono}&select=id`) : [];
+  try {
+    await tabla('', 'POST', {
+      clienta_id: cuenta?.id ?? null, contacto: `${nombre} · ${telefono || 'sin teléfono'}`,
+      fecha, inicio, fin: inicio + duracion, personas, servicios
+    }, 'citas');
+    res.json({ ok: true });
+  } catch (error) {
+    if (error.message.includes('23P01')) return fallo(res, 409, 'Se empalma con otra cita (deja 10 minutos entre citas).');
+    throw error;
+  }
+}));
+
+app.put('/api/admin/dias', json, soloRolAdmin(async (req, res) => {
+  const { desde, hasta, cierre, confirmar } = req.body || {};
+  const total = (Date.parse(hasta) - Date.parse(desde)) / 864e5 + 1;
+  const normal = cierre === null;
+  if (!esFecha(desde) || !esFecha(hasta) || !(total >= 1 && total <= 366) ||
+      !(normal || (Number.isInteger(cierre) && cierre >= 0 && cierre < 1440))) {
+    return fallo(res, 400, 'Revisa las fechas y la hora.');
+  }
+  const rango = `fecha=gte.${desde}&fecha=lte.${hasta}`;
+  const limite = normal ? CIERRA : cierre;
+  const afectadas = await tabla(`${rango}&estado=eq.pendiente&fin=gt.${limite}&select=id`, 'GET', undefined, 'citas');
+  if (afectadas.length && !confirmar) {
+    return res.status(409).json({ error: `Tienes ${afectadas.length} cita(s) agendada(s). ¿Desea continuar con la cancelación?`, confirmar: true });
+  }
+  if (afectadas.length) {
+    await tabla(`id=in.(${afectadas.map((c) => c.id)})`, 'PATCH', { estado: 'cancelada' }, 'citas');
+  }
+  await tabla(rango, 'DELETE', undefined, 'dias');
+  if (!normal) {
+    const filas = Array.from({ length: total }, (_, i) =>
+      ({ fecha: new Date(Date.parse(desde) + i * 864e5).toISOString().slice(0, 10), cierre }));
+    await tabla('', 'POST', filas, 'dias');
+  }
+  res.json({ canceladas: afectadas.length });
 }));
 
 // Errores de subida (por ejemplo, imagen demasiado grande)
