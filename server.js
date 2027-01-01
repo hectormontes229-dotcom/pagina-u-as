@@ -98,6 +98,10 @@ const leerSesion = (req) => {
 const limpiar = (v) => String(v ?? '').trim().slice(0, 50);
 const publico = ({ nombre, apellido, telefono }) => ({ nombre, apellido, telefono });
 const fallo = (res, codigo, error) => res.status(codigo).json({ error });
+const conVisitas = async (fila) => {
+  const asistidas = await tabla(`clienta_id=eq.${fila.id}&estado=eq.asistio&select=id`, 'GET', undefined, 'citas');
+  return { ...publico(fila), rol: fila.rol, visitas: asistidas.length };
+};
 
 const ruta = (fn) => async (req, res) => {
   if (!SUPABASE_URL || !SUPABASE_SECRET_KEY) return fallo(res, 503, 'Las cuentas aún no están disponibles.');
@@ -127,7 +131,7 @@ app.post('/api/registro', json, ruta(async (req, res) => {
 
   const sal = crypto.randomBytes(16).toString('hex');
   const pin_hash = `${sal}:${(await scrypt(c.pin, sal, 32)).toString('hex')}`;
-  const datos = { nombre, apellido, telefono: c.telefono, pin_hash };
+  const datos = { nombre, apellido, telefono: c.telefono, pin_hash, rol: 'clienta' };
 
   const [previa] = await tabla(`telefono=eq.${c.telefono}&select=pin_hash`);
   if (previa?.pin_hash) return fallo(res, 409, REPETIDO);
@@ -142,7 +146,7 @@ app.post('/api/registro', json, ruta(async (req, res) => {
     throw error;
   }
   if (!filas.length) return fallo(res, 409, REPETIDO);
-  res.json({ sesion: crearSesion(filas[0].id), clienta: publico(filas[0]) });
+  res.json({ sesion: crearSesion(filas[0].id), clienta: await conVisitas(filas[0]) });
 }));
 
 app.post('/api/login', json, ruta(async (req, res) => {
@@ -155,14 +159,14 @@ app.post('/api/login', json, ruta(async (req, res) => {
   const ok = hash && crypto.timingSafeEqual(await scrypt(c.pin, sal, 32), Buffer.from(hash, 'hex'));
   if (!ok) return fallo(res, 401, 'Teléfono o PIN incorrectos.');
   intentos.delete(`tel:${c.telefono}`);
-  res.json({ sesion: crearSesion(fila.id), clienta: publico(fila) });
+  res.json({ sesion: crearSesion(fila.id), clienta: await conVisitas(fila) });
 }));
 
 app.get('/api/perfil', ruta(async (req, res) => {
   const id = leerSesion(req);
   const [fila] = id ? await tabla(`id=eq.${id}&select=*`) : [];
   if (!fila) return fallo(res, 401, 'Vuelve a iniciar sesión.');
-  res.json({ clienta: publico(fila) });
+  res.json({ clienta: await conVisitas(fila) });
 }));
 
 app.put('/api/perfil', json, ruta(async (req, res) => {
@@ -173,12 +177,12 @@ app.put('/api/perfil', json, ruta(async (req, res) => {
   if (!nombre || !apellido) return fallo(res, 400, 'Escribe tu nombre y apellido.');
   const [fila] = await tabla(`id=eq.${id}`, 'PATCH', { nombre, apellido });
   if (!fila) return fallo(res, 401, 'Vuelve a iniciar sesión.');
-  res.json({ clienta: publico(fila) });
+  res.json({ clienta: await conVisitas(fila) });
 }));
 
 // Citas: minutos desde medianoche, hora de Cancún
 const SERVICIOS = { manicure: ['Manicure SPA', 210], pedicure: ['Pedicure SPA', 210], acrilicas: ['Uñas Acrílicas', 270] };
-const ABRE = 7 * 60, CIERRA = 20 * 60, ESPACIO = 10;
+const ABRE = 7 * 60, CIERRA = 22 * 60 + 30, ESPACIO = 10;
 const ahora = () => {
   const [fecha, hora] = new Date().toLocaleString('sv-SE', { timeZone: 'America/Cancun' }).split(' ');
   const [h, m] = hora.split(':').map(Number);
@@ -215,7 +219,7 @@ app.get('/api/horarios', ruta(async (req, res) => {
   res.json({ horarios: await libres(fecha, duracion) });
 }));
 
-const mias = (id) => tabla(`clienta_id=eq.${id}&fecha=gte.${ahora().fecha}&order=fecha,inicio`, 'GET', undefined, 'citas');
+const mias = (id) => tabla(`clienta_id=eq.${id}&estado=eq.pendiente&fecha=gte.${ahora().fecha}&order=fecha,inicio`, 'GET', undefined, 'citas');
 
 app.get('/api/citas', ruta(async (req, res) => {
   const id = leerSesion(req);
@@ -248,7 +252,37 @@ app.post('/api/citas', json, ruta(async (req, res) => {
 app.delete('/api/citas/:id', ruta(async (req, res) => {
   const id = leerSesion(req);
   if (!id) return fallo(res, 401, 'Vuelve a iniciar sesión.');
-  await tabla(`id=eq.${Number(req.params.id) || 0}&clienta_id=eq.${id}`, 'DELETE', undefined, 'citas');
+  await tabla(`id=eq.${Number(req.params.id) || 0}&clienta_id=eq.${id}&estado=eq.pendiente`, 'DELETE', undefined, 'citas');
+  res.json({ ok: true });
+}));
+
+// Administración: el rol se comprueba en la base de datos en cada petición
+const soloRolAdmin = (fn) => ruta(async (req, res) => {
+  const id = leerSesion(req);
+  const [yo] = id ? await tabla(`id=eq.${id}&select=rol`) : [];
+  if (yo?.rol !== 'admin') return fallo(res, 403, 'Solo para administración.');
+  await fn(req, res);
+});
+
+app.get('/api/admin/citas', soloRolAdmin(async (req, res) => {
+  const mes = String(req.query.mes);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return fallo(res, 400, 'Mes no válido.');
+  const [a, m] = mes.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  res.json({ citas: await tabla(
+    `fecha=gte.${mes}-01&fecha=lte.${mes}-${ultimo}&order=fecha,inicio&select=*,clientas(nombre,apellido,telefono)`,
+    'GET', undefined, 'citas') });
+}));
+
+app.patch('/api/admin/citas/:id', json, soloRolAdmin(async (req, res) => {
+  const estado = req.body?.estado;
+  if (!['asistio', 'no_asistio', 'pendiente'].includes(estado)) return fallo(res, 400, 'Estado no válido.');
+  await tabla(`id=eq.${Number(req.params.id) || 0}&fecha=lte.${ahora().fecha}`, 'PATCH', { estado }, 'citas');
+  res.json({ ok: true });
+}));
+
+app.delete('/api/admin/citas/:id', soloRolAdmin(async (req, res) => {
+  await tabla(`id=eq.${Number(req.params.id) || 0}`, 'DELETE', undefined, 'citas');
   res.json({ ok: true });
 }));
 
